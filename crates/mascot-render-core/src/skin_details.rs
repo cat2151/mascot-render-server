@@ -133,7 +133,7 @@ fn build_skin_details_from_rgba(
     let threshold = CONTENT_BOUNDS_ALPHA_THRESHOLD.max(1);
     let width_usize = image_size[0] as usize;
 
-    for (index, pixel) in rgba.chunks_exact(4).enumerate() {
+    for (index, pixel) in rgba.as_chunks::<4>().0.iter().enumerate() {
         let alpha = pixel[3];
         alpha_mask.push(alpha);
         if alpha < threshold {

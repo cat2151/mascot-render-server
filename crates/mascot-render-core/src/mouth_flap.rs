@@ -4,6 +4,7 @@ use crate::api::{DisplayDiff, LayerDescriptor, PsdDocument};
 use crate::layer_name_format::{
     is_exclusive_kind, is_exclusive_name, is_mandatory_kind, is_mandatory_name,
 };
+use crate::layer_scope::{exclusive_scope_bounds, matching_group_close_index};
 use crate::model::LayerKind;
 
 #[path = "mouth_flap/diagnostics.rs"]
@@ -359,12 +360,17 @@ fn find_open_row_in_scope<OpenLayerName: AsRef<str>>(
     let mut best_match = None::<OpenCandidate>;
 
     for (open_priority, open_name) in open_layer_names.iter().enumerate() {
-        for open_row_index in scope_start..scope_end {
+        for (open_row_index, descriptor) in document
+            .layers
+            .iter()
+            .enumerate()
+            .take(scope_end)
+            .skip(scope_start)
+        {
             if open_row_index == closed_row_index {
                 continue;
             }
 
-            let descriptor = &document.layers[open_row_index];
             if descriptor.depth != closed_descriptor.depth
                 || !is_named_exclusive_descriptor(descriptor, open_name.as_ref())
             {
@@ -402,52 +408,4 @@ fn is_named_exclusive_descriptor(descriptor: &LayerDescriptor, name: &str) -> bo
 
 fn normalized_layer_name(name: &str) -> &str {
     name.trim_start_matches(['*', '!'])
-}
-
-fn exclusive_scope_bounds(document: &PsdDocument, row_index: usize) -> (usize, usize) {
-    let Some(group_open_index) = containing_group_open_index(document, row_index) else {
-        return (0, document.layers.len());
-    };
-    let Some(group_close_index) = matching_group_close_index(document, group_open_index) else {
-        return (group_open_index + 1, document.layers.len());
-    };
-    (group_open_index + 1, group_close_index)
-}
-
-fn containing_group_open_index(document: &PsdDocument, row_index: usize) -> Option<usize> {
-    let mut nested_groups = 0usize;
-
-    for index in (0..row_index).rev() {
-        match document.layers[index].kind {
-            LayerKind::GroupClose => nested_groups += 1,
-            LayerKind::GroupOpen => {
-                if nested_groups == 0 {
-                    return Some(index);
-                }
-                nested_groups -= 1;
-            }
-            LayerKind::Layer => {}
-        }
-    }
-
-    None
-}
-
-fn matching_group_close_index(document: &PsdDocument, group_open_index: usize) -> Option<usize> {
-    let mut nested_groups = 0usize;
-
-    for index in group_open_index + 1..document.layers.len() {
-        match document.layers[index].kind {
-            LayerKind::GroupOpen => nested_groups += 1,
-            LayerKind::GroupClose => {
-                if nested_groups == 0 {
-                    return Some(index);
-                }
-                nested_groups -= 1;
-            }
-            LayerKind::Layer => {}
-        }
-    }
-
-    None
 }

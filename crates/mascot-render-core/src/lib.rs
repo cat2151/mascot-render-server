@@ -5,6 +5,7 @@ mod cache_progress;
 mod core;
 mod eye_blink;
 mod layer_name_format;
+mod layer_scope;
 mod logging;
 mod mascot;
 mod mascot_motion;
@@ -45,6 +46,7 @@ pub use eye_blink::{
 pub use layer_name_format::{
     is_exclusive_kind, is_exclusive_name, is_mandatory_kind, is_mandatory_name, is_toggleable_kind,
 };
+pub use layer_scope::exclusive_scope_bounds;
 pub use logging::log_file_name;
 pub use mascot::{
     default_mascot_scale_for_screen_height, load_mascot_config, load_mascot_ensemble_mode,

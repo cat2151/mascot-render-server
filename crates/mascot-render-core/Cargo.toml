@@ -9,7 +9,6 @@ name = "mascot_render_core"
 [dependencies]
 anyhow = "1"
 cat-self-update-lib = { git = "https://github.com/cat2151/cat-self-update" }
-eframe = "0.33"
 encoding_rs = "0.8"
 image = { version = "0.25", default-features = false, features = ["png"] }
 rawpsd = "0.2.2"
@@ -17,8 +16,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 toml = "0.8"
-zip = "2"
+zip = "9"
 
 [dev-dependencies]
-ctor = "0.4"
 mascot-render-test-support = { path = "../mascot-render-test-support" }

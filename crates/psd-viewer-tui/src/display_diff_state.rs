@@ -1,6 +1,7 @@
 use mascot_render_core::{
-    is_exclusive_kind, is_exclusive_name, is_mandatory_kind, is_mandatory_name, is_toggleable_kind,
-    DisplayDiff, LayerDescriptor, LayerKind, LayerVisibilityOverride, PsdDocument,
+    exclusive_scope_bounds, is_exclusive_kind, is_exclusive_name, is_mandatory_kind,
+    is_mandatory_name, is_toggleable_kind, DisplayDiff, LayerDescriptor, LayerKind,
+    LayerVisibilityOverride, PsdDocument,
 };
 
 #[derive(Debug, Clone)]
@@ -200,54 +201,6 @@ fn exclusive_sibling_layer_indices(document: &PsdDocument, row_index: usize) -> 
         })
         .map(|descriptor| descriptor.layer_index)
         .collect()
-}
-
-fn exclusive_scope_bounds(document: &PsdDocument, row_index: usize) -> (usize, usize) {
-    let Some(group_open_index) = containing_group_open_index(document, row_index) else {
-        return (0, document.layers.len());
-    };
-    let Some(group_close_index) = matching_group_close_index(document, group_open_index) else {
-        return (group_open_index + 1, document.layers.len());
-    };
-    (group_open_index + 1, group_close_index)
-}
-
-fn containing_group_open_index(document: &PsdDocument, row_index: usize) -> Option<usize> {
-    let mut nested_groups = 0usize;
-
-    for index in (0..row_index).rev() {
-        match document.layers[index].kind {
-            LayerKind::GroupClose => nested_groups += 1,
-            LayerKind::GroupOpen => {
-                if nested_groups == 0 {
-                    return Some(index);
-                }
-                nested_groups -= 1;
-            }
-            LayerKind::Layer => {}
-        }
-    }
-
-    None
-}
-
-fn matching_group_close_index(document: &PsdDocument, group_open_index: usize) -> Option<usize> {
-    let mut nested_groups = 0usize;
-
-    for index in group_open_index + 1..document.layers.len() {
-        match document.layers[index].kind {
-            LayerKind::GroupOpen => nested_groups += 1,
-            LayerKind::GroupClose => {
-                if nested_groups == 0 {
-                    return Some(index);
-                }
-                nested_groups -= 1;
-            }
-            LayerKind::Layer => {}
-        }
-    }
-
-    None
 }
 
 fn override_map(display_diff: &DisplayDiff) -> &[LayerVisibilityOverride] {

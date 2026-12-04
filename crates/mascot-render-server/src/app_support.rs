@@ -167,7 +167,9 @@ fn log_if_image_exceeds_current_egui_texture_hint(
 }
 
 pub(crate) fn alpha_mask(rgba: &[u8]) -> Arc<[u8]> {
-    rgba.chunks_exact(4)
+    rgba.as_chunks::<4>()
+        .0
+        .iter()
         .map(|pixel| pixel[3])
         .collect::<Vec<_>>()
         .into()

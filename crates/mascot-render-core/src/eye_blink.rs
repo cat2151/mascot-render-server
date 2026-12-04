@@ -4,13 +4,14 @@ use crate::api::{DisplayDiff, LayerDescriptor, LayerVisibilityOverride, PsdDocum
 use crate::layer_name_format::{
     is_exclusive_kind, is_exclusive_name, is_mandatory_kind, is_mandatory_name, is_toggleable_kind,
 };
+use crate::layer_scope::exclusive_scope_bounds;
 use crate::model::LayerKind;
 #[path = "eye_blink/visibility.rs"]
 mod visibility;
 
 use visibility::{
-    ensure_named_row_visible, exclusive_scope_bounds, find_active_eye_blink_pair,
-    find_named_exclusive_pair, resolve_row_states, row_label, RowVisibilityState,
+    ensure_named_row_visible, find_active_eye_blink_pair, find_named_exclusive_pair,
+    resolve_row_states, row_label, RowVisibilityState,
 };
 
 pub const EYE_SET_LAYER: &str = "目セット";
@@ -206,12 +207,17 @@ fn find_auto_open_row<OpenLayerName: AsRef<str>, ClosedLayerKeyword: AsRef<str>>
     )?;
     let mut best_match = None;
 
-    for row_index in scope_start..scope_end {
+    for (row_index, descriptor) in document
+        .layers
+        .iter()
+        .enumerate()
+        .take(scope_end)
+        .skip(scope_start)
+    {
         if row_index == closed_row_index {
             continue;
         }
 
-        let descriptor = &document.layers[row_index];
         let normalized_name = normalize_eye_blink_layer_name(&descriptor.name);
         if descriptor.depth != closed_descriptor.depth
             || !is_exclusive_kind(descriptor.kind)

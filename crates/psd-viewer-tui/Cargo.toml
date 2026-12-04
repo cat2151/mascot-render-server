@@ -21,5 +21,4 @@ tui-sixel-preview = { path = "../tui-sixel-preview" }
 mascot-render-core = { path = "../mascot-render-core" }
 
 [dev-dependencies]
-ctor = "0.4"
 mascot-render-test-support = { path = "../mascot-render-test-support" }

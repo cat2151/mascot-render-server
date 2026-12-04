@@ -2,9 +2,9 @@ use crate::api::PsdDocument;
 use crate::layer_name_format::{is_exclusive_kind, is_exclusive_name};
 use crate::model::LayerKind;
 
-use super::{
-    matching_group_close_index, normalized_layer_name, RowVisibilityState, MOUTH_GROUP_LAYER,
-};
+use crate::layer_scope::matching_group_close_index;
+
+use super::{normalized_layer_name, RowVisibilityState, MOUTH_GROUP_LAYER};
 
 pub(super) fn format_missing_pair_diagnostics(
     document: &PsdDocument,

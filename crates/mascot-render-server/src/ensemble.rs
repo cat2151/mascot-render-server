@@ -304,7 +304,9 @@ pub(crate) fn scaled_content_x_bounds(
 fn alpha_mask_from_image(image: &MascotImageData) -> Vec<u8> {
     image
         .rgba
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|pixel| pixel[3])
         .collect::<Vec<_>>()
 }

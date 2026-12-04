@@ -20,7 +20,6 @@ mascot-render-core = { path = "../mascot-render-core" }
 toml = "0.8"
 
 [dev-dependencies]
-ctor = "0.4"
 mascot-render-test-support = { path = "../mascot-render-test-support" }
 
 [target.'cfg(target_os = "windows")'.dependencies]

@@ -1,3 +1,5 @@
+pub use ctor;
+
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,9 +21,9 @@ pub fn init_process_test_data_root() {
 #[macro_export]
 macro_rules! install_test_data_root {
     () => {
-        #[::ctor::ctor]
+        #[$crate::ctor::ctor(crate_path = $crate::ctor)]
         fn __init_process_test_data_root() {
-            ::mascot_render_test_support::init_process_test_data_root();
+            $crate::init_process_test_data_root();
         }
     };
 }
