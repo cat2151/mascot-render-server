@@ -24,23 +24,16 @@ impl MascotApp {
         if !state.is_active(Instant::now()) {
             return None;
         }
-        let name = super::character::configured_character_name_for_status(
-            &self.config.zip_path,
-            &self.config.psd_path_in_zip,
-        );
-        if name.as_deref().is_some_and(|n| n.contains("ずんだもん")) {
-            if state.request.singing
-                && self.mouth_flap_skins.is_none()
-                && self.playback_skin_attempt.as_ref() != Some(&self.config.png_path)
-            {
-                self.playback_skin_attempt = Some(self.config.png_path.clone());
-                let config = self.config.clone();
-                match self.load_mouth_flap_skins_for_config(ctx, &config) {
-                    Ok(skins) => self.mouth_flap_skins = skins,
-                    Err(e) => {
-                        self.record_and_log_status_error(format!("playback mouth skins: {e:#}"))
-                    }
-                }
+        if state.request.singing
+            && !self.config.ensemble_mode.is_ensemble()
+            && self.mouth_flap_skins.is_none()
+            && self.playback_skin_attempt.as_ref() != Some(&self.config.png_path)
+        {
+            self.playback_skin_attempt = Some(self.config.png_path.clone());
+            let config = self.config.clone();
+            match self.load_mouth_flap_skins_for_config(ctx, &config) {
+                Ok(skins) => self.mouth_flap_skins = skins,
+                Err(e) => self.record_and_log_status_error(format!("playback mouth skins: {e:#}")),
             }
         }
         // Loading can take seconds; use the newest lease and position afterward.
@@ -51,13 +44,6 @@ impl MascotApp {
         } else {
             None
         }
-    }
-    pub(super) fn playback_is_zundamon(&self) -> bool {
-        super::character::configured_character_name_for_status(
-            &self.config.zip_path,
-            &self.config.psd_path_in_zip,
-        )
-        .is_some_and(|n| n.contains("ずんだもん"))
     }
 }
 

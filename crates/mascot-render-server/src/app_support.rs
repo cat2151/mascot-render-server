@@ -20,6 +20,8 @@ pub(crate) struct CachedSkin {
     pub(crate) image_size: [u32; 2],
     pub(crate) alpha_mask: Arc<[u8]>,
     pub(crate) content_bounds: AlphaBounds,
+    #[cfg(windows)]
+    pub(crate) portrait_uv: [f32; 4],
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -98,6 +100,8 @@ pub(crate) fn cached_skin_from_image_with_report(
         path: image.path.clone(),
         texture,
         image_size: [image.width, image.height],
+        #[cfg(windows)]
+        portrait_uv: portrait_uv([image.width, image.height], &alpha_mask, content_bounds),
         alpha_mask,
         content_bounds,
     };
@@ -188,6 +192,28 @@ pub(crate) fn alpha_bounds_from_skin_bounds(bounds: SkinContentBounds) -> AlphaB
         max_x: bounds.max_x,
         max_y: bounds.max_y,
     }
+}
+
+#[cfg(windows)]
+pub(crate) fn portrait_uv(size: [u32; 2], alpha_mask: &[u8], bounds: AlphaBounds) -> [f32; 4] {
+    let [width, height] = size;
+    let rows = (u64::from(bounds.height()) * 3).div_ceil(10) as u32;
+    let start = bounds.min_y as usize * width as usize;
+    let end = start + rows as usize * width as usize;
+    let top = alpha_mask.get(start..end).and_then(|mask| {
+        alpha_bounds_from_mask([width, rows], mask, CONTENT_BOUNDS_ALPHA_THRESHOLD)
+    });
+    let bounds = top.map_or(bounds, |top| AlphaBounds {
+        min_y: top.min_y + bounds.min_y,
+        max_y: top.max_y + bounds.min_y,
+        ..top
+    });
+    [
+        bounds.min_x as f32 / width as f32,
+        bounds.min_y as f32 / height as f32,
+        bounds.max_x as f32 / width as f32,
+        bounds.max_y as f32 / height as f32,
+    ]
 }
 
 fn elapsed_ms_since(started_at: Instant) -> u64 {

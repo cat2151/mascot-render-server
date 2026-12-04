@@ -22,6 +22,7 @@ impl MascotApp {
         self.closed_skin = prepared.closed_skin;
         self.closed_skin_unavailable = false;
         self.mouth_flap_skins = prepared.mouth_flap_skins;
+        self.playback_skin_attempt = None;
         self.scale = prepared.placement.scale;
         self.base_size = prepared.placement.base_size;
         let anchor_position = prepared.placement.anchor_position;
@@ -50,6 +51,7 @@ impl MascotApp {
         self.closed_skin = prepared.closed_skin;
         self.closed_skin_unavailable = false;
         self.mouth_flap_skins = prepared.mouth_flap_skins;
+        self.playback_skin_attempt = None;
         self.scale = prepared.placement.scale;
         self.base_size = prepared.placement.base_size;
         let anchor_position = prepared.placement.anchor_position;

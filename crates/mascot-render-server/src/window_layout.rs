@@ -87,6 +87,7 @@ pub fn alpha_bounds_from_mask(
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MascotWindowLayout {
     crop_rect: Rect,
+    motion_rect: Rect,
     bottom_center_anchor_offset: Vec2,
     bottom_right_anchor_offset: Vec2,
     shake_amplitude_px: f32,
@@ -94,8 +95,10 @@ pub struct MascotWindowLayout {
 
 impl MascotWindowLayout {
     pub fn full(base_size: Vec2) -> Self {
+        let rect = Rect::from_min_size(Pos2::ZERO, base_size);
         Self {
-            crop_rect: Rect::from_min_size(Pos2::ZERO, base_size),
+            crop_rect: rect,
+            motion_rect: rect,
             bottom_center_anchor_offset: Vec2::new(base_size.x * 0.5, base_size.y),
             bottom_right_anchor_offset: base_size,
             shake_amplitude_px: 0.0,
@@ -110,7 +113,7 @@ impl MascotWindowLayout {
         squash_bounce: SquashBounceAnimationConfig,
         idle_sink: IdleSinkAnimationConfig,
     ) -> Self {
-        let (crop_rect, shake_amplitude_px) = crop_rect_for_motion(
+        let (crop_rect, motion_rect, shake_amplitude_px) = crop_rect_for_motion(
             base_size,
             image_size,
             content_bounds,
@@ -124,6 +127,7 @@ impl MascotWindowLayout {
             bottom_right_anchor_offset(base_size, image_size, content_bounds, crop_rect);
         Self {
             crop_rect,
+            motion_rect,
             bottom_center_anchor_offset,
             bottom_right_anchor_offset,
             shake_amplitude_px,
@@ -132,6 +136,24 @@ impl MascotWindowLayout {
 
     pub fn window_size(self) -> Vec2 {
         self.crop_rect.size()
+    }
+
+    /// Fit the normal animation envelope. Include shake and bend only when they reach outside it.
+    pub fn pane_view_rect(
+        self,
+        image_rect: Rect,
+        image_size: [u32; 2],
+        bounds: AlphaBounds,
+        bend_offset_x: Option<f32>,
+    ) -> Rect {
+        let mut visible = content_rect(image_rect, image_size, bounds);
+        if let Some(bend) = bend_offset_x {
+            visible.min.x += bend.min(0.0);
+            visible.max.x += bend.max(0.0);
+        }
+        self.motion_rect
+            .translate(-self.crop_rect.min.to_vec2())
+            .union(visible)
     }
 
     pub fn image_rect(self, base_size: Vec2, transform: MotionTransform) -> Rect {
@@ -210,7 +232,7 @@ fn crop_rect_for_motion(
     bounce: BounceAnimationConfig,
     squash_bounce: SquashBounceAnimationConfig,
     idle_sink: IdleSinkAnimationConfig,
-) -> (Rect, f32) {
+) -> (Rect, Rect, f32) {
     let base_candidates = [
         MotionTransform::identity(),
         MotionTransform {
@@ -247,7 +269,8 @@ fn crop_rect_for_motion(
     let Some(base_union) =
         union_content_rects(base_size, image_size, content_bounds, &base_candidates)
     else {
-        return (Rect::from_min_size(Pos2::ZERO, base_size), 0.0);
+        let rect = Rect::from_min_size(Pos2::ZERO, base_size);
+        return (rect, rect, 0.0);
     };
     let shake_amplitude_px = shake_amplitude_px(base_union.height());
     let shake_candidates = [
@@ -280,7 +303,7 @@ fn crop_rect_for_motion(
         .map(|shake_union| base_union.union(shake_union))
         .unwrap_or(base_union);
 
-    (crop_rect, shake_amplitude_px)
+    (crop_rect, base_union, shake_amplitude_px)
 }
 
 fn union_content_rects(

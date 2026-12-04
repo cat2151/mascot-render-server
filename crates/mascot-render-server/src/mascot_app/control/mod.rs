@@ -63,14 +63,13 @@ impl MascotApp {
     ) -> Result<()> {
         match command {
             MascotControlCommand::Show { .. } => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                log_server_info("trigger=control_command action=show サーバウィンドウを表示しました");
+                self.window_visibility.request_show();
+                log_server_info("trigger=control_command action=show サーバウィンドウの表示を要求しました");
                 Ok(())
             }
             MascotControlCommand::Hide { .. } => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-                log_server_info("trigger=control_command action=hide サーバウィンドウを非表示にしました");
+                self.window_visibility.request_hide();
+                log_server_info("trigger=control_command action=hide サーバウィンドウの非表示を要求しました");
                 Ok(())
             }
             MascotControlCommand::ChangeCharacter { character_name, .. } => {

@@ -1,4 +1,9 @@
 mod command;
+pub mod pane_frame;
+
+/// Windows event held by REPL Plugin Player throughout its GUI session. Only
+/// existence matters; readers must close their handles immediately.
+pub const REPL_RUNNING_EVENT_NAME: &str = r"Local\mascot-render-repl-running-v1";
 mod playback;
 pub use playback::{PlaybackRequest, PlaybackSnapshot, DEFAULT_MOUTH_FLAP_FPS, PLAYBACK_LEASE};
 mod status;

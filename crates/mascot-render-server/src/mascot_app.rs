@@ -45,6 +45,9 @@ mod logging;
 mod mouth_flap_state;
 #[path = "mascot_app/native_window.rs"]
 mod native_window;
+#[cfg(windows)]
+#[path = "mascot_app/pane_output.rs"]
+mod pane_output;
 #[path = "mascot_app/persistence.rs"]
 mod persistence;
 #[path = "mascot_app/placement.rs"]
@@ -63,6 +66,8 @@ mod skins;
 mod status;
 #[path = "mascot_app/window_position_reset.rs"]
 mod window_position_reset;
+#[path = "mascot_app/window_visibility.rs"]
+mod window_visibility;
 #[cfg(test)]
 pub(crate) use character::{
     candidate_index_from_seed_for_test, character_skin_candidates_for_test,
@@ -158,6 +163,9 @@ pub(crate) struct MascotApp {
     placement_state_path: PathBuf,
     placement_state: PlacementState,
     status_store: ServerStatusStore,
+    #[cfg(windows)]
+    pane_feed: Option<crate::pane_feed::Publisher>,
+    window_visibility: window_visibility::WindowVisibility,
     pending_performance_traces: Vec<PendingPerformanceTrace>,
 }
 
@@ -165,6 +173,7 @@ pub(crate) struct MascotAppStartup {
     pub(crate) control_rx: Receiver<MascotControlCommand>,
     pub(crate) saved_window_position: Option<Pos2>,
     pub(crate) status_store: ServerStatusStore,
+    pub(crate) show_window_with_repl: bool,
 }
 
 pub(crate) fn click_interaction_hit_test(image_rect: Rect, pointer_pos: Pos2) -> bool {
@@ -172,6 +181,11 @@ pub(crate) fn click_interaction_hit_test(image_rect: Rect, pointer_pos: Pos2) ->
 }
 
 impl MascotApp {
+    fn record_and_log_status_error(&self, message: String) {
+        self.record_status_error(message.clone());
+        log_server_error(message);
+    }
+
     pub(crate) fn new(
         cc: &CreationContext<'_>,
         config_path: PathBuf,
@@ -184,6 +198,7 @@ impl MascotApp {
             control_rx,
             saved_window_position,
             status_store,
+            show_window_with_repl,
         } = startup;
         let now = std::time::Instant::now();
         let scale = active_display_scale(&config, image.width, image.height);
@@ -269,6 +284,9 @@ impl MascotApp {
             placement_state_path,
             placement_state,
             status_store,
+            #[cfg(windows)]
+            pane_feed: crate::pane_feed::Publisher::start(),
+            window_visibility: window_visibility::WindowVisibility::new(show_window_with_repl),
             pending_performance_traces: Vec::new(),
         };
         app.initialize_current_placement_state(saved_window_position);

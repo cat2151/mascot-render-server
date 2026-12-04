@@ -34,6 +34,36 @@ fn zero_idle_sink() -> IdleSinkAnimationConfig {
 }
 
 #[test]
+fn pane_view_fits_content_and_reserves_vertical_bounce() {
+    let size = [100, 100];
+    let bounds = AlphaBounds {
+        min_x: 30,
+        min_y: 20,
+        max_x: 70,
+        max_y: 90,
+    };
+    let layout = MascotWindowLayout::new(
+        Vec2::new(100.0, 100.0),
+        size,
+        bounds,
+        BounceAnimationConfig {
+            amplitude_px: 5.0,
+            ..zero_bounce()
+        },
+        zero_squash(),
+        zero_idle_sink(),
+    );
+    let image = layout.image_rect(Vec2::new(100.0, 100.0), MotionTransform::identity());
+    let view = layout.pane_view_rect(image, size, bounds, None);
+    assert_eq!(view.size(), Vec2::new(40.0, 75.0));
+    assert!(view.width() < layout.window_size().x);
+    assert!(view.height() < layout.window_size().y);
+    assert_eq!(view.bottom(), image.top() + 90.0);
+    let bent = layout.pane_view_rect(image, size, bounds, Some(3.0));
+    assert_eq!(bent.right(), view.right() + 3.0);
+}
+
+#[test]
 fn alpha_bounds_track_non_transparent_pixels() {
     let alpha_mask = [
         0, 0, 0, 0, //

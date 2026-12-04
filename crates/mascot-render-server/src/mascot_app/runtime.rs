@@ -3,7 +3,6 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, Pos2, Rect};
 use eframe::App;
-use mascot_render_control::log_server_error;
 use mascot_render_core::MotionTransform;
 use mascot_render_server::{
     captures_logical_point, transformed_image_rect, TransparentHitTestUpdate,
@@ -54,16 +53,17 @@ impl App for MascotApp {
             }
         }
         self.apply_pending_restored_anchor_position(ctx);
+        self.update_window_visibility(ctx);
+        let draws_window = self.window_visibility.draws_window();
 
         let playback = self.playback_snapshot(ctx);
-        let playback_is_zundamon = self.playback_is_zundamon();
         let now = Instant::now();
         let playback_transform =
             super::playback::transform(playback.as_ref(), now, self.config.musical_squash_bounce);
         if let Err(error) = self.sync_window_history(ctx, now) {
             self.record_and_log_status_error(format!("{error:#}"));
         }
-        if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+        if draws_window && ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
@@ -71,7 +71,7 @@ impl App for MascotApp {
             self.record_and_log_status_error(format!("{error:#}"));
         }
         let keyboard_steps = ctx.input(|input| {
-            if !input.focused {
+            if !draws_window || !input.focused {
                 return 0;
             }
             keyboard_scale_steps(
@@ -104,7 +104,7 @@ impl App for MascotApp {
         let blink_closed = blink_requested_closed && self.closed_skin.is_some();
         let mouth_flap_open =
             mouth_flap_skin_state(self.mouth_flap_skins.is_some(), &mut self.motion, now);
-        let mouth_flap_open = if playback_is_zundamon && playback.is_some() {
+        let mouth_flap_open = if self.mouth_flap_skins.is_some() && playback.is_some() {
             playback.as_ref().and_then(|p| p.mouth_open(now))
         } else {
             mouth_flap_open
@@ -114,122 +114,120 @@ impl App for MascotApp {
             self.eye_blink.current_median_ms(),
         );
         if self.ensemble_scene.is_some() {
+            #[cfg(windows)]
+            self.clear_pane_frame();
             // ensemble では単一の表示 PNG を表せないため、単体 skin 用の重複抑止状態を戻す。
             self.clear_last_logged_skin_path();
             self.transparent_hit_test
                 .update(TransparentHitTestUpdate { now });
 
-            let canvas_origin = self
-                .window_layout
-                .image_rect(self.base_size, MotionTransform::identity())
-                .min
-                .to_vec2();
-            let scale = self.scale.max(0.01);
-            let response = {
-                let ensemble_scene = self
-                    .ensemble_scene
-                    .as_mut()
-                    .expect("ensemble_scene checked above");
-                egui::Area::new("ensemble-scene".into())
-                    .fixed_pos(Pos2::ZERO)
-                    .show(ctx, |ui| {
-                        ui.set_min_size(self.window_layout.window_size());
-                        let (response, painter) = ui.allocate_painter(
-                            self.window_layout.window_size(),
-                            egui::Sense::click_and_drag(),
-                        );
-                        let pointer_pos = response.interact_pointer_pos();
-                        let mut handled_click = false;
-
-                        for member in ensemble_scene.members.iter_mut() {
-                            let blink_closed =
-                                member.closed_skin.is_some() && member.eye_blink.is_closed(now);
-                            let always_idle_sink = always_idle_sink_for_blink_median(
-                                self.config.always_idle_sink,
-                                member.eye_blink.current_median_ms(),
+            if draws_window {
+                let canvas_origin = self
+                    .window_layout
+                    .image_rect(self.base_size, MotionTransform::identity())
+                    .min
+                    .to_vec2();
+                let scale = self.scale.max(0.01);
+                let response = {
+                    let ensemble_scene = self
+                        .ensemble_scene
+                        .as_mut()
+                        .expect("ensemble_scene checked above");
+                    egui::Area::new("ensemble-scene".into())
+                        .fixed_pos(Pos2::ZERO)
+                        .show(ctx, |ui| {
+                            ui.set_min_size(self.window_layout.window_size());
+                            let (response, painter) = ui.allocate_painter(
+                                self.window_layout.window_size(),
+                                egui::Sense::click_and_drag(),
                             );
-                            let member_transform = member.motion.sample(
-                                now,
-                                self.config.bounce,
-                                self.config.squash_bounce,
-                                always_idle_sink,
-                            );
-                            let member_transform = if member
-                                .character_name
-                                .as_deref()
-                                .is_some_and(|n| n.contains("ずんだもん"))
-                            {
-                                playback_transform.unwrap_or(member_transform)
-                            } else {
-                                member_transform
-                            };
-                            let member_origin = canvas_origin + member.origin.to_vec2() * scale;
-                            let member_base_size = member.base_size * scale;
-                            let image_rect =
-                                transformed_image_rect(member_base_size, member_transform)
-                                    .translate(member_origin);
-                            let phase_offset_ratio = member.phase_offset_ratio;
-                            let active_skin =
-                                member.playback_skin(playback.as_ref(), blink_closed, now);
+                            let pointer_pos = response.interact_pointer_pos();
+                            let mut handled_click = false;
 
-                            if let Some(bend_transform) =
-                                self.config.always_bend.enabled.then(|| {
-                                    always_bend::sample_always_bend(
-                                        now - self.always_bend_started_at,
-                                        phase_offset_ratio,
-                                        image_rect,
-                                        self.config.always_bend,
-                                    )
-                                })
-                            {
-                                painter.add(egui::Shape::mesh(always_bend::mesh(
-                                    active_skin.texture.id(),
-                                    image_rect,
-                                    bend_transform,
-                                )));
-                            } else {
-                                painter.image(
-                                    active_skin.texture.id(),
-                                    image_rect,
-                                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                                    Color32::WHITE,
+                            for member in ensemble_scene.members.iter_mut() {
+                                let blink_closed =
+                                    member.closed_skin.is_some() && member.eye_blink.is_closed(now);
+                                let always_idle_sink = always_idle_sink_for_blink_median(
+                                    self.config.always_idle_sink,
+                                    member.eye_blink.current_median_ms(),
                                 );
+                                let member_transform = member.motion.sample(
+                                    now,
+                                    self.config.bounce,
+                                    self.config.squash_bounce,
+                                    always_idle_sink,
+                                );
+                                let member_transform =
+                                    playback_transform.unwrap_or(member_transform);
+                                let member_origin = canvas_origin + member.origin.to_vec2() * scale;
+                                let member_base_size = member.base_size * scale;
+                                let image_rect =
+                                    transformed_image_rect(member_base_size, member_transform)
+                                        .translate(member_origin);
+                                let phase_offset_ratio = member.phase_offset_ratio;
+                                let active_skin =
+                                    member.playback_skin(playback.as_ref(), blink_closed, now);
+
+                                if let Some(bend_transform) =
+                                    self.config.always_bend.enabled.then(|| {
+                                        always_bend::sample_always_bend(
+                                            now - self.always_bend_started_at,
+                                            phase_offset_ratio,
+                                            image_rect,
+                                            self.config.always_bend,
+                                        )
+                                    })
+                                {
+                                    painter.add(egui::Shape::mesh(always_bend::mesh(
+                                        active_skin.texture.id(),
+                                        image_rect,
+                                        bend_transform,
+                                    )));
+                                } else {
+                                    painter.image(
+                                        active_skin.texture.id(),
+                                        image_rect,
+                                        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                                        Color32::WHITE,
+                                    );
+                                }
+
+                                if !handled_click
+                                    && response.clicked()
+                                    && pointer_pos.is_some_and(|pos| {
+                                        click_interaction_hit_test(image_rect, pos)
+                                    })
+                                {
+                                    member.motion.trigger(now);
+                                    handled_click = true;
+                                }
                             }
 
-                            if !handled_click
-                                && response.clicked()
-                                && pointer_pos
-                                    .is_some_and(|pos| click_interaction_hit_test(image_rect, pos))
-                            {
-                                member.motion.trigger(now);
-                                handled_click = true;
+                            if response.drag_started() || response.dragged() {
+                                ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
                             }
-                        }
 
-                        if response.drag_started() || response.dragged() {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                        }
+                            response
+                        })
+                        .inner
+                };
+                response.context_menu(|ui| self.show_placement_context_menu(ui, ctx));
 
-                        response
-                    })
-                    .inner
-            };
-            response.context_menu(|ui| self.show_placement_context_menu(ui, ctx));
-
-            if response.hovered() {
-                let (scroll_steps, raw_scroll_delta_y) = ctx.input(|input| {
-                    (
-                        scroll_scale_steps(input.raw_scroll_delta.y),
-                        input.raw_scroll_delta.y,
-                    )
-                });
-                if let Err(error) = self.apply_scale_steps(
-                    ctx,
-                    now,
-                    scroll_steps,
-                    ScaleChangeTrigger::MouseWheel { raw_scroll_delta_y },
-                ) {
-                    self.record_and_log_status_error(format!("{error:#}"));
+                if response.hovered() {
+                    let (scroll_steps, raw_scroll_delta_y) = ctx.input(|input| {
+                        (
+                            scroll_scale_steps(input.raw_scroll_delta.y),
+                            input.raw_scroll_delta.y,
+                        )
+                    });
+                    if let Err(error) = self.apply_scale_steps(
+                        ctx,
+                        now,
+                        scroll_steps,
+                        ScaleChangeTrigger::MouseWheel { raw_scroll_delta_y },
+                    ) {
+                        self.record_and_log_status_error(format!("{error:#}"));
+                    }
                 }
             }
             if let Err(error) = self.persist_pending_scale_if_due(now) {
@@ -275,11 +273,7 @@ impl App for MascotApp {
             self.config.squash_bounce,
             always_idle_sink,
         );
-        let transform = if playback_is_zundamon {
-            playback_transform.unwrap_or(transform)
-        } else {
-            transform
-        };
+        let transform = playback_transform.unwrap_or(transform);
         let image_rect = self.window_layout.image_rect(self.base_size, transform);
         let active_skin = select_frame(
             &self.open_skin,
@@ -293,6 +287,9 @@ impl App for MascotApp {
             active_skin.path.as_path(),
         );
         let texture_id = active_skin.texture.id();
+        #[cfg(windows)]
+        let (active_content_bounds, portrait_uv) =
+            (active_skin.content_bounds, active_skin.portrait_uv);
         let active_image_size = active_skin.image_size;
         let active_alpha_mask = Arc::clone(&active_skin.alpha_mask);
         let active_status_png_path = active_skin.path.clone();
@@ -308,86 +305,97 @@ impl App for MascotApp {
                 self.config.always_bend,
             )
         });
+        #[cfg(windows)]
+        self.publish_pane_frame(
+            &active_status_png_path,
+            image_rect,
+            active_image_size,
+            active_content_bounds,
+            portrait_uv,
+            bend_transform.map(|transform| transform.offset_x),
+        );
         self.transparent_hit_test
             .update(TransparentHitTestUpdate { now });
         let transparent_input_visual_remaining = self
             .transparent_hit_test
             .transparent_input_visual_remaining(now);
 
-        let response = egui::Area::new("mascot-image".into())
-            .fixed_pos(Pos2::ZERO)
-            .show(ctx, |ui| {
-                ui.set_min_size(self.window_layout.window_size());
-                let (response, painter) = ui.allocate_painter(
-                    self.window_layout.window_size(),
-                    egui::Sense::click_and_drag(),
-                );
-
-                if transparent_input_visual_remaining.is_some() {
-                    painter.rect_filled(response.rect, 0.0, Color32::from_rgb(0, 120, 255));
-                }
-
-                if let Some(bend_transform) = bend_transform {
-                    painter.add(egui::Shape::mesh(always_bend::mesh(
-                        texture_id,
-                        image_rect,
-                        bend_transform,
-                    )));
-                } else {
-                    painter.image(
-                        texture_id,
-                        image_rect,
-                        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                        Color32::WHITE,
+        if draws_window {
+            let response = egui::Area::new("mascot-image".into())
+                .fixed_pos(Pos2::ZERO)
+                .show(ctx, |ui| {
+                    ui.set_min_size(self.window_layout.window_size());
+                    let (response, painter) = ui.allocate_painter(
+                        self.window_layout.window_size(),
+                        egui::Sense::click_and_drag(),
                     );
-                }
 
-                if response.clicked()
-                    && response
-                        .interact_pointer_pos()
-                        .is_some_and(|pos| click_interaction_hit_test(image_rect, pos))
-                {
-                    self.motion.trigger(now);
-                }
+                    if transparent_input_visual_remaining.is_some() {
+                        painter.rect_filled(response.rect, 0.0, Color32::from_rgb(0, 120, 255));
+                    }
 
-                if response.is_pointer_button_down_on()
-                    && response.interact_pointer_pos().is_some_and(|pos| {
-                        !captures_logical_point(
-                            active_image_size,
+                    if let Some(bend_transform) = bend_transform {
+                        painter.add(egui::Shape::mesh(always_bend::mesh(
+                            texture_id,
                             image_rect,
-                            active_alpha_mask.as_ref(),
-                            pos,
-                            8,
-                        )
-                    })
-                {
-                    self.transparent_hit_test
-                        .flash_transparent_input_visual(now);
+                            bend_transform,
+                        )));
+                    } else {
+                        painter.image(
+                            texture_id,
+                            image_rect,
+                            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                            Color32::WHITE,
+                        );
+                    }
+
+                    if response.clicked()
+                        && response
+                            .interact_pointer_pos()
+                            .is_some_and(|pos| click_interaction_hit_test(image_rect, pos))
+                    {
+                        self.motion.trigger(now);
+                    }
+
+                    if response.is_pointer_button_down_on()
+                        && response.interact_pointer_pos().is_some_and(|pos| {
+                            !captures_logical_point(
+                                active_image_size,
+                                image_rect,
+                                active_alpha_mask.as_ref(),
+                                pos,
+                                8,
+                            )
+                        })
+                    {
+                        self.transparent_hit_test
+                            .flash_transparent_input_visual(now);
+                    }
+
+                    if response.drag_started() || response.dragged() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
+
+                    response
+                })
+                .inner;
+            response.context_menu(|ui| self.show_placement_context_menu(ui, ctx));
+
+            if response.hovered() {
+                let (scroll_steps, raw_scroll_delta_y) = ctx.input(|input| {
+                    (
+                        scroll_scale_steps(input.raw_scroll_delta.y),
+                        input.raw_scroll_delta.y,
+                    )
+                });
+                if let Err(error) = self.apply_scale_steps(
+                    ctx,
+                    now,
+                    scroll_steps,
+                    ScaleChangeTrigger::MouseWheel { raw_scroll_delta_y },
+                ) {
+                    self.record_and_log_status_error(format!("{error:#}"));
                 }
-
-                if response.drag_started() || response.dragged() {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                }
-
-                response
-            })
-            .inner;
-        response.context_menu(|ui| self.show_placement_context_menu(ui, ctx));
-
-        if response.hovered() {
-            let (scroll_steps, raw_scroll_delta_y) = ctx.input(|input| {
-                (
-                    scroll_scale_steps(input.raw_scroll_delta.y),
-                    input.raw_scroll_delta.y,
-                )
-            });
-            if let Err(error) = self.apply_scale_steps(
-                ctx,
-                now,
-                scroll_steps,
-                ScaleChangeTrigger::MouseWheel { raw_scroll_delta_y },
-            ) {
-                self.record_and_log_status_error(format!("{error:#}"));
             }
         }
         if let Err(error) = self.persist_pending_scale_if_due(now) {
@@ -432,12 +440,5 @@ impl App for MascotApp {
         if let Err(error) = self.window_history.flush() {
             self.record_and_log_status_error(format!("{error:#}"));
         }
-    }
-}
-
-impl MascotApp {
-    pub(super) fn record_and_log_status_error(&self, message: String) {
-        self.record_status_error(message.clone());
-        log_server_error(message);
     }
 }

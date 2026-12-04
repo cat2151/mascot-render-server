@@ -4,6 +4,23 @@ use mascot_render_core::MascotImageData;
 
 use crate::app_support::cached_skin_from_image;
 
+#[cfg(windows)]
+#[test]
+fn portrait_uv_starts_at_the_visible_top_and_fits_the_head_width() {
+    use crate::app_support::{content_bounds, portrait_uv};
+
+    let size = [10, 20];
+    let mut alpha = [0; 200];
+    for y in 8..11 {
+        alpha[y * 10 + 3..y * 10 + 7].fill(1);
+    }
+    for y in 11..18 {
+        alpha[y * 10 + 1..y * 10 + 9].fill(255);
+    }
+    let bounds = content_bounds(size, &alpha);
+    assert_eq!(portrait_uv(size, &alpha, bounds), [0.3, 0.4, 0.7, 0.55]);
+}
+
 #[test]
 fn cached_skin_from_image_accepts_taller_image_before_backend_texture_limit_is_known() {
     const HEIGHT: usize = 2049;

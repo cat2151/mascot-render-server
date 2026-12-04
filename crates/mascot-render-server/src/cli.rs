@@ -7,7 +7,10 @@ use mascot_render_core::{local_data_root, mascot_config_path, workspace_cache_ro
 
 #[derive(Debug)]
 pub(crate) enum CliAction {
-    Run(PathBuf),
+    Run {
+        config_path: PathBuf,
+        show_window_with_repl: bool,
+    },
     Update,
     Check,
     PrintHelp(String),
@@ -23,6 +26,8 @@ pub(crate) enum CliAction {
 struct Cli {
     #[arg(long, value_name = "path")]
     config: Option<PathBuf>,
+    #[arg(long)]
+    show_window_with_repl: bool,
     #[command(subcommand)]
     command: Option<Commands>,
 }
@@ -38,9 +43,10 @@ pub(crate) fn parse_cli(args: impl IntoIterator<Item = OsString>) -> Result<CliA
         Ok(cli) => match cli.command {
             Some(Commands::Update) => Ok(CliAction::Update),
             Some(Commands::Check) => Ok(CliAction::Check),
-            None => Ok(CliAction::Run(
-                cli.config.unwrap_or_else(mascot_config_path),
-            )),
+            None => Ok(CliAction::Run {
+                config_path: cli.config.unwrap_or_else(mascot_config_path),
+                show_window_with_repl: cli.show_window_with_repl,
+            }),
         },
         Err(error) if error.kind() == ErrorKind::DisplayHelp => {
             Ok(CliAction::PrintHelp(help_text()))
@@ -58,7 +64,7 @@ pub(crate) fn help_text() -> String {
     format!(
         "\
 Usage:
-  mascot-render-server [--config <path>]
+  mascot-render-server [--config <path>] [--show-window-with-repl]
   mascot-render-server update
   mascot-render-server check
 
@@ -68,6 +74,8 @@ Commands:
 
 Options:
   --config <path>  Use a custom mascot static config TOML.
+  --show-window-with-repl
+                   Keep the server window visible while REPL Plugin Player is running.
   -h, --help       Show this help.
 
 Default local data directory:

@@ -165,6 +165,7 @@ impl MascotApp {
         self.closed_skin = None;
         self.closed_skin_unavailable = false;
         self.mouth_flap_skins = None;
+        self.playback_skin_attempt = None;
     }
 
     pub(super) fn load_closed_eye_skin_for_config(

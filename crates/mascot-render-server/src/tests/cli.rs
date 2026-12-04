@@ -46,11 +46,30 @@ fn config_flag_still_accepts_custom_path() {
     .expect("config flag should parse");
 
     match action {
-        CliAction::Run(path) => assert_eq!(path, PathBuf::from("custom.toml")),
+        CliAction::Run {
+            config_path,
+            show_window_with_repl,
+        } => {
+            assert_eq!(config_path, PathBuf::from("custom.toml"));
+            assert!(!show_window_with_repl);
+        }
         CliAction::Update | CliAction::Check | CliAction::PrintHelp(_) => {
             panic!("expected run action")
         }
     }
+}
+
+#[test]
+fn server_window_can_be_kept_visible_explicitly() {
+    let action =
+        parse_cli(["mascot-render-server", "--show-window-with-repl"].map(OsString::from)).unwrap();
+    assert!(matches!(
+        action,
+        CliAction::Run {
+            show_window_with_repl: true,
+            ..
+        }
+    ));
 }
 
 #[test]

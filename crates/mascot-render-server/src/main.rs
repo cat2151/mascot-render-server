@@ -8,6 +8,8 @@ mod mascot_app;
 mod mascot_scale;
 mod mouth_flap;
 mod mouth_flap_frames;
+#[cfg(windows)]
+mod pane_feed;
 mod psd_file_name_catalog;
 mod ui_font;
 
@@ -97,8 +99,11 @@ const BUILD_COMMIT_HASH: &str = env!("BUILD_COMMIT_HASH");
 const SKIN_CACHE_CAPACITY: usize = 16;
 
 fn main() -> Result<()> {
-    let config_path = match parse_cli(std::env::args_os())? {
-        CliAction::Run(config_path) => config_path,
+    let (config_path, show_window_with_repl) = match parse_cli(std::env::args_os())? {
+        CliAction::Run {
+            config_path,
+            show_window_with_repl,
+        } => (config_path, show_window_with_repl),
         CliAction::Update => {
             run_workspace_update()?;
             return Ok(());
@@ -231,6 +236,7 @@ fn main() -> Result<()> {
                     control_rx,
                     saved_window_position,
                     status_store: status_store.clone(),
+                    show_window_with_repl,
                 },
             )))
         }),
