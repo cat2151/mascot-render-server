@@ -291,6 +291,7 @@ impl MascotApp {
             window_visibility: window_visibility::WindowVisibility::new(show_window_with_repl),
             pending_performance_traces: Vec::new(),
         };
+        app.native_window_handle.disable_drop_shadow();
         app.initialize_current_placement_state(saved_window_position);
         app.motion
             .set_always_idle_sink_enabled(app.config.always_idle_sink_enabled, now);

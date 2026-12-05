@@ -30,6 +30,15 @@ impl NativeWindowHandle {
         }
     }
 
+    /// egui-winit 0.38 は Windows で枠なしウィンドウに必ず影を付け、止める API が無い。
+    /// 非クライアント領域を無くして、透明な枠の影と輪郭線を消す。
+    pub(crate) fn disable_drop_shadow(&self) {
+        #[cfg(target_os = "windows")]
+        if let Some(hwnd) = self.hwnd {
+            disable_drop_shadow_for_hwnd(hwnd);
+        }
+    }
+
     pub(crate) fn monitor_screen_rect(&self) -> Option<ScreenRectPx> {
         #[cfg(target_os = "windows")]
         {
@@ -41,6 +50,56 @@ impl NativeWindowHandle {
             None
         }
     }
+}
+
+#[cfg(target_os = "windows")]
+fn disable_drop_shadow_for_hwnd(hwnd: std::num::NonZeroIsize) {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::Shell::SetWindowSubclass;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    };
+
+    const SUBCLASS_ID: usize = 1;
+    let hwnd = hwnd.get() as HWND;
+    unsafe {
+        if SetWindowSubclass(hwnd, Some(no_shadow_subclass_proc), SUBCLASS_ID, 0) == 0 {
+            mascot_render_control::log_server_error(
+                "failed to subclass mascot window to remove drop shadow",
+            );
+            return;
+        }
+        // 非クライアント領域を今すぐ計算し直させる。
+        SetWindowPos(
+            hwnd,
+            std::ptr::null_mut(),
+            0,
+            0,
+            0,
+            0,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+    }
+}
+
+/// winit は影を出すために上端 1px を非クライアント領域として残す。
+/// クライアント領域をウィンドウ全体にして、影とその 1px の線を出さない。
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn no_shadow_subclass_proc(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    msg: u32,
+    wparam: windows_sys::Win32::Foundation::WPARAM,
+    lparam: windows_sys::Win32::Foundation::LPARAM,
+    _subclass_id: usize,
+    _ref_data: usize,
+) -> windows_sys::Win32::Foundation::LRESULT {
+    use windows_sys::Win32::UI::Shell::DefSubclassProc;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_NCCALCSIZE;
+
+    if msg == WM_NCCALCSIZE && wparam != 0 {
+        return 0;
+    }
+    unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
 #[cfg(target_os = "windows")]
