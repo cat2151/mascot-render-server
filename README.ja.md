@@ -10,9 +10,15 @@
 - 全員集合 : TUIでfavorites登録したメンバーの立ち絵を並べて遊べます。全員並べることも可能。簡易版
 - 簡易版です。機能は少ないので遊び心が必要です。
 
+## ダウンロード
+
+[Windows版をダウンロード](https://github.com/cat2151/mascot-render-server/releases/download/v0.1.0/mascot-render-server-0.1.0-windows-x64.zip)
+
+zipを展開し、3つのexeを同じフォルダに置いたまま `psd-viewer-tui.exe` を実行してください。
+
 ## install
 
-Rustが必要です。
+Rustユーザー向けです。Rustが必要です。
 
 ```
 cargo install --force --git https://github.com/cat2151/mascot-render-server mascot-render-server psd-viewer-tui mascot-render-status-tui
