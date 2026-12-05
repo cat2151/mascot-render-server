@@ -1,15 +1,19 @@
 use super::*;
-use egui::ViewportCommand::{Minimized, MousePassthrough};
+use egui::ViewportCommand::{Minimized, MousePassthrough, SetTheme};
 
 fn commands(state: &mut WindowVisibility, repl_running: bool) -> Vec<egui::ViewportCommand> {
     let ctx = egui::Context::default();
-    ctx.run(egui::RawInput::default(), |ctx| {
+    ctx.run_pass(egui::RawInput::default(), |ctx| {
         state.update(ctx, repl_running)
     })
     .viewport_output
     .remove(&egui::ViewportId::ROOT)
     .unwrap()
     .commands
+    .into_iter()
+    // egui は新しい Context の最初の pass で SetTheme を自分で出す。
+    .filter(|command| !matches!(command, SetTheme(_)))
+    .collect()
 }
 
 #[test]

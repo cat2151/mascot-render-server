@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::Result;
-use eframe::egui::Modifiers;
+use eframe::egui::{Event, Modifiers};
 use mascot_render_core::{mascot_window_size, write_mascot_config, MascotConfig, MascotTarget};
 
 pub(crate) const MASCOT_SCALE_STEP: f32 = 0.10;
@@ -39,6 +39,17 @@ pub(crate) fn keyboard_scale_steps(
     }
 
     increase_pressed as i32 - decrease_pressed as i32
+}
+
+/// このフレームに届いた wheel event の y 成分の合計（単位は event のまま）。
+pub(crate) fn raw_wheel_delta_y(events: &[Event]) -> f32 {
+    events
+        .iter()
+        .map(|event| match event {
+            Event::MouseWheel { delta, .. } => delta.y,
+            _ => 0.0,
+        })
+        .sum()
 }
 
 pub(crate) fn scroll_scale_steps(scroll_delta_y: f32) -> i32 {

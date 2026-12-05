@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use eframe::egui::{Modifiers, Pos2, Vec2};
+use eframe::egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, TouchPhase, Vec2};
 use mascot_render_core::{
     load_mascot_config, mascot_runtime_state_path, workspace_cache_root, AlwaysBendConfig,
     IdleSinkAnimationConfig, MascotConfig, MascotEnsembleMode,
@@ -12,7 +12,7 @@ use mascot_render_protocol::{PlacementAnchorKind, ScreenRectPx};
 use crate::mascot_app::{mouse_wheel_zoom_outer_position_for_test, ScaleChangeTriggerForTest};
 use crate::mascot_scale::{
     adjust_scale, effective_scale, keyboard_scale_steps, persist_ensemble_scale, persist_scale,
-    scroll_scale_steps,
+    raw_wheel_delta_y, scroll_scale_steps,
 };
 use mascot_render_server::window_history::ViewportInfo;
 use mascot_render_server::MascotWindowLayout;
@@ -95,6 +95,20 @@ fn keyboard_and_scroll_inputs_map_to_single_scale_steps() {
     assert_eq!(scroll_scale_steps(14.0), 1);
     assert_eq!(scroll_scale_steps(-14.0), -1);
     assert_eq!(scroll_scale_steps(0.0), 0);
+}
+
+#[test]
+fn raw_wheel_delta_y_sums_only_wheel_events_in_the_frame() {
+    let wheel = |y| Event::MouseWheel {
+        unit: MouseWheelUnit::Line,
+        delta: Vec2::new(5.0, y),
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    };
+    let events = [wheel(1.0), Event::Copy, wheel(2.0)];
+    assert_eq!(raw_wheel_delta_y(&events), 3.0);
+    assert_eq!(raw_wheel_delta_y(&[]), 0.0);
 }
 
 #[test]

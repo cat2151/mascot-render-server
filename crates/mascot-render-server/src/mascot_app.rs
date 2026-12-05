@@ -22,7 +22,9 @@ use crate::app_support::{
 };
 use crate::ensemble::active_ensemble_path;
 use crate::eye_blink::EyeBlinkLoop;
-use crate::mascot_scale::{effective_scale, keyboard_scale_steps, scroll_scale_steps};
+use crate::mascot_scale::{
+    effective_scale, keyboard_scale_steps, raw_wheel_delta_y, scroll_scale_steps,
+};
 use crate::mouth_flap_frames::MouthFlapFrames;
 use crate::SKIN_CACHE_CAPACITY;
 #[path = "mascot_app/character.rs"]

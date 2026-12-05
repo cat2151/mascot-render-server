@@ -14,8 +14,8 @@ use crate::mouth_flap_frames::select_frame;
 
 use super::{
     click_interaction_hit_test, keyboard_scale_steps, logging::ScaleChangeTrigger,
-    mouth_flap_state::mouth_flap_skin_state, scroll_scale_steps, should_log_rendered_skin,
-    should_refresh_auxiliary_skins_now, MascotApp,
+    mouth_flap_state::mouth_flap_skin_state, raw_wheel_delta_y, scroll_scale_steps,
+    should_log_rendered_skin, should_refresh_auxiliary_skins_now, MascotApp,
 };
 
 impl App for MascotApp {
@@ -23,7 +23,8 @@ impl App for MascotApp {
         [0.0, 0.0, 0.0, 0.0]
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = &ui.ctx().clone();
         if let Err(error) = self.apply_control_commands(ctx) {
             self.record_and_log_status_error(format!("{error:#}"));
         }
@@ -133,7 +134,7 @@ impl App for MascotApp {
                         .ensemble_scene
                         .as_mut()
                         .expect("ensemble_scene checked above");
-                    egui::Area::new("ensemble-scene".into())
+                    egui::Area::new(egui::Id::unique("ensemble-scene"))
                         .fixed_pos(Pos2::ZERO)
                         .show(ctx, |ui| {
                             ui.set_min_size(self.window_layout.window_size());
@@ -215,10 +216,8 @@ impl App for MascotApp {
 
                 if response.hovered() {
                     let (scroll_steps, raw_scroll_delta_y) = ctx.input(|input| {
-                        (
-                            scroll_scale_steps(input.raw_scroll_delta.y),
-                            input.raw_scroll_delta.y,
-                        )
+                        let delta_y = raw_wheel_delta_y(&input.events);
+                        (scroll_scale_steps(delta_y), delta_y)
                     });
                     if let Err(error) = self.apply_scale_steps(
                         ctx,
@@ -321,7 +320,7 @@ impl App for MascotApp {
             .transparent_input_visual_remaining(now);
 
         if draws_window {
-            let response = egui::Area::new("mascot-image".into())
+            let response = egui::Area::new(egui::Id::unique("mascot-image"))
                 .fixed_pos(Pos2::ZERO)
                 .show(ctx, |ui| {
                     ui.set_min_size(self.window_layout.window_size());
@@ -383,10 +382,8 @@ impl App for MascotApp {
 
             if response.hovered() {
                 let (scroll_steps, raw_scroll_delta_y) = ctx.input(|input| {
-                    (
-                        scroll_scale_steps(input.raw_scroll_delta.y),
-                        input.raw_scroll_delta.y,
-                    )
+                    let delta_y = raw_wheel_delta_y(&input.events);
+                    (scroll_scale_steps(delta_y), delta_y)
                 });
                 if let Err(error) = self.apply_scale_steps(
                     ctx,
